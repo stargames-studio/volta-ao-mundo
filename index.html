@@ -4479,7 +4479,7 @@
      }
      /* Segundo caminho: quando a ligação direta não passa (dados móveis, redes de escolas), os recados seguem por
         um servidor público de mensagens (MQTT sobre WebSocket), cifrados de ponta a ponta com uma chave por ligação. */
-     const RELES = ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://broker.emqx.io:8084/mqtt'],
+     const RELES = ['wss://public.cloud.shiftr.io', 'wss://broker.emqx.io:8084/mqtt'],
       b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))),
       de64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
      class Ouve {
@@ -4512,7 +4512,9 @@
        w.binaryType = 'arraybuffer';
        w.onopen = () => {
         const id = this.s('v60' + chave().slice(0, 18));
-        this.p(0x10, [...this.s('MQTT'), 4, 2, 0, 50, ...id]);
+        /* o shiftr.io pede este utilizador, que é o mesmo para toda a gente */
+        const pub = this.url.includes('shiftr.io') ? [...this.s('public'), ...this.s('public')] : [];
+        this.p(0x10, [...this.s('MQTT'), 4, pub.length ? 0xc2 : 2, 0, 50, ...id, ...pub]);
        };
        w.onmessage = (m) => this.w === w && this.le(new Uint8Array(m.data));
        w.onclose = () => {
