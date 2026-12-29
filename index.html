@@ -4608,6 +4608,8 @@
            p: [0, 1, 2, 3, 4].includes(l.p) ? l.p : 1,
            b: l.b ? 1 : 0,
            k: [0, 1, 2, 3, 4].includes(l.k) ? l.k : 0,
+           h: ['curto', 'comprido', 'penteado', 'cavalo', 'rapado', 'careca'].includes(l.h) ? l.h : 'curto',
+           o: l.o ? 1 : 0,
            f: LOJA.some((i) => i.g === 'fato' && i.id === l.f) ? l.f : 'f0',
            v: LOJA.some((i) => i.g === 'vela' && i.id === l.v) ? l.v : 'v0',
           }
@@ -4668,6 +4670,8 @@
       } else if (o.t === 'e') {
        const N = (a, k) => Array.isArray(a) && a.length === k && a.every((x) => Number.isFinite(x) && Math.abs(x) < 1e5);
        if (o.c !== e.c_ || !N(o.p, 6) || !N(o.r, 48) || !N(o.q, 8) || (o.v && !N(o.v, 9)) || (o.k && !N(o.a, 6))) return;
+       if (!['a', 'u', 'l', undefined].includes(o.k) || (o.w && !N(o.w, 3)) || (o.cs && !N(o.cs, 8)) || (o.i !== undefined && o.i !== 0 && o.i !== 1)) return;
+       if (o.b && !(Array.isArray(o.b) && /^[au]$/.test(o.b[0]) && /^[a-z0-9]{3,12}$/.test(o.b[1]))) return;
        e.e = o;
        e.te = performance.now();
        return;
@@ -4847,6 +4851,8 @@
      return {
       L,
       nome,
+      diz,
+      meu: () => idDe(G.nick),
       ui,
       liga,
       viaja: (f) => (ir = f),
@@ -16327,7 +16333,9 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        vA = 0,
        noSalto = 0,
        gas = 0,
-       tSolo = 0;
+       tSolo = 0,
+       /* boleia: {n: nick de quem conduz, t: 'a' avião ou 'u' UTV} */
+       bol = null;
       const roda = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
        dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
       /* Obstáculos numa grelha */
@@ -16454,6 +16462,9 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         N.rotation.x += (Math.atan2(a - b, 5.7) + c.ace * 0.0022 - N.rotation.x) * q;
         N.rotation.z += (Math.atan2(d - e, 4) - c.ang * c.v * 0.0019 - N.rotation.z) * q;
         c.vol.e.rotation.z = -c.ang * 1.5;
+        const and = dt && c.rx !== undefined ? (c.x - c.rx) * s + (c.z - c.rz) * k : 0;
+        c.rx = c.x;
+        c.rz = c.z;
         for (const r of c.rodas) {
          const g = f(-r.z, r.x),
           pl = N.position.y + Math.sin(N.rotation.x) * -r.z + Math.sin(N.rotation.z) * r.x,
@@ -16461,7 +16472,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
          r.t += (t - r.t) * (dt ? 1 - Math.exp(-20 * dt) : 1);
          r.g.position.y = 1.17 + r.t;
          r.b.rotation.z = (r.s * r.t) / 1.35;
-         r.e.rotation.x -= (c.v * dt) / 1.12;
+         if (Math.abs(and) < 12) r.e.rotation.x -= and / 1.12;
          if (r.f) r.g.rotation.y = -c.ang * 0.45;
         }
         /* Poeira das rodas traseiras */
@@ -16484,7 +16495,11 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         }
        }
       }
-      function poeCarro(c, x, z, yaw) {
+      /* com um amigo ao volante, ou ao pé do UTV, o jogo não lho tira */
+      const ocupado = (c) => !!c.dono || (pronto && [...AMG.values()].some((a) => a.on && Math.hypot(a.x - c.x, a.z - c.z) < 45));
+      function poeCarro(c, x, z, yaw, forca) {
+       if (c.tipo === 'carro' && !forca && ocupado(c)) return;
+       c.sq = (c.sq || 0) + 1;
        for (let i = 0; i < 60 && (tapado(x, z, 4, c) || !pisa(x, z)); i++) {
         x += (R() - 0.5) * (8 + i);
         z += (R() - 0.5) * (8 + i);
@@ -16768,6 +16783,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        }
        seguinte = null;
        veic = a;
+       bol = null;
        onde = 'aviao';
        piloto = p;
        vista = 0;
@@ -16827,7 +16843,12 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         v.st = v.st === 'manual' ? 'largado' : v.st;
         v.thr = 0;
        }
+       if (v.tipo && !bol) {
+        v.v = v.ang = 0;
+        v.sq = (v.sq || 0) + 1;
+       }
        veic = null;
+       bol = null;
        onde = 'pe';
        poePe(...ok, v.yaw);
       }
@@ -16845,6 +16866,9 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        ix = iy = 0;
       }
       function entraCarro(c) {
+       if (c.dono) return;
+       bol = null;
+       c.sq = (c.sq || 0) + 1;
        veic = c;
        onde = 'carro';
        larga();
@@ -16852,8 +16876,9 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        P.yaw = c.yaw;
       }
       function chama() {
-       const c = carros[0].x === P.x || dist(carros[0], P) < dist(carros[1], P) ? carros[0] : carros[1];
-       poeCarro(c, P.x - Math.sin(P.yaw) * 16, P.z - Math.cos(P.yaw) * 16, P.yaw + PI / 2);
+       const c = carros.filter((c) => !c.dono).sort((a, b) => ocupado(a) - ocupado(b) || dist(a, P) - dist(b, P))[0];
+       if (!c) return aviso('Os dois UTV estão com os teus amigos', 1.8);
+       poeCarro(c, P.x - Math.sin(P.yaw) * 16, P.z - Math.cos(P.yaw) * 16, P.yaw + PI / 2, true);
        aviso('O UTV chegou', 1.4);
        toca(330, 0.25, 'triangle');
       }
@@ -16863,9 +16888,11 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        if (!temPQ) return aviso('Sem pára-quedas não saltas. Aterra e vai ao hangar', 2.6);
        if (a.st === 'manual') return aviso('Põe primeiro o avião em órbita', 2);
        if (a.y - S[atual].y < ALTMIN) return aviso(`Sobe pelo menos até aos ${ALTMIN} m`, 2);
-       const w = B.Vector3.TransformCoordinates(VV(6, -3.5, 3.3), a.no.computeWorldMatrix(true));
+       /* quem vai à boleia sai um pouco atrás, para não saltarem uns por cima dos outros */
+       const w = B.Vector3.TransformCoordinates(VV(bol ? 9 : 6, bol ? -5 : -3.5, bol ? 9 : 3.3), a.no.computeWorldMatrix(true));
        a.st = 'regressa';
        veic = null;
+       bol = null;
        onde = 'ar';
        rapido = false;
        eu.visible = true;
@@ -17119,6 +17146,11 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
           pegada(-1);
          } else if (P.y < y) P.y = y;
         }
+       } else if (onde === 'carro' && bol) {
+        P.x = veic.x;
+        P.z = veic.z;
+        P.y = veic.no.position.y + 2;
+        P.yaw = veic.yaw;
        } else if (onde === 'carro') {
         const c = veic,
          l = c.tipo === 'lancha',
@@ -17131,7 +17163,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         const s = -Math.sin(c.yaw),
          k = -Math.cos(c.yaw);
         if (!l) c.v -= ((chao(c.x + s * 3, c.z + k * 3) - chao(c.x - s * 3, c.z - k * 3)) / 6) * 11 * dt;
-        if (Math.abs(c.v) < 0.25 && Math.abs(ac) < 0.1) c.v = 0;
+        if (Math.abs(c.v) < 0.9 && Math.abs(ac) < 0.1) c.v = 0;
         c.yaw -= c.ang * 1.55 * clamp(c.v / 13, -1, 1) * (1 - (0.5 * Math.abs(c.v)) / vm) * dt;
         const x = c.x + s * c.v * dt,
          z = c.z + k * c.v * dt,
@@ -17313,7 +17345,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        const k = 1 - Math.exp(-9 * dt);
        if (onde === 'carro') {
         const n = veic.no,
-         w = B.Vector3.TransformCoordinates(VV(...veic.b), n.computeWorldMatrix(true));
+         w = B.Vector3.TransformCoordinates(VV(bol ? -veic.b[0] : veic.b[0], veic.b[1], veic.b[2]), n.computeWorldMatrix(true));
         corpo.position.set(0, 0, 0);
         eu.position.copyFrom(w);
         eu.rotation.set(n.rotation.x, n.rotation.y, n.rotation.z);
@@ -17327,7 +17359,14 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
          j.rotation.x = -0.78;
          t.rotation.set(0.1, 0, 0);
         });
-        {
+        if (bol)
+         ossos.forEach(({ s, b, a, m }, i) => {
+          /* à boleia: mãos pousadas nas pernas */
+          b.rotation.set(0.42 + 0.02 * Math.sin(tempo * 1.1 + i), 0, s * 0.1);
+          a.rotation.set(0.95, 0, -s * 0.16);
+          m.rotation.x = -0.15;
+         });
+        else {
          const an = -sen * 1.1;
          for (const o of ossos) {
           const g = o.s > 0 ? -0.12 : PI + 0.12,
@@ -17381,18 +17420,40 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
           1,
          ]);
         const c = [...carros, ...(S[atual].mar ? [lancha] : [])].filter((c) => dist(c, P) < 11).sort((a, b) => dist(a, P) - dist(b, P))[0];
-        if (c && !l.length) l.push([c.tipo === 'lancha' ? 'Conduzir a lancha' : 'Conduzir o UTV', () => entraCarro(c), 1]);
+        if (c && c.dono) {
+         if (!l.length) l.push([`Ir com ${REDE.nome(c.dono)} no UTV`, () => boleiaCarro(c), 1]);
+        } else if (c && !l.length) l.push([c.tipo === 'lancha' ? 'Conduzir a lancha' : 'Conduzir o UTV', () => entraCarro(c), 1]);
         if (!c && !l.length && !naJangada(P.x, P.z, 43) && !noAerodromo(P) && carros.every((c) => dist(c, P) > 60))
          l.push(['Chamar um UTV', chama]);
+        for (const [n, a] of AMG)
+         if (a.vk === 'a' && a.vei) {
+          l.push([`${Math.hypot(P.x - a.vei.position.x, P.z - a.vei.position.z) < 26 ? 'Entrar no' : 'Ir para o'} avião de ${REDE.nome(n)}`, () => boleiaAviao(n), 1]);
+          break;
+         }
         if (panoPerto(14)) l.unshift(['Arrumar o pára-quedas', comecaArruma, 1]);
         if (serieN && !festa && !noAerodromo(P)) l.push(['Novo salto', novoSalto]);
         l.push(['Saltar', pula, 2]);
        } else if (onde === 'carro') {
         if (Math.abs(veic.v) < 6 && (veic.tipo === 'carro' || saida(veic)))
          l.push([veic.tipo === 'lancha' ? 'Sair da lancha' : 'Sair do UTV', () => sai(veic), 1]);
+       } else if (veic && bol) {
+        if (!veic.solo && veic.y - S[atual].y >= ALTMIN) l.push(['Saltar', saltaAviao, 1]);
+        if (veic.solo && veic.v < 2) l.push(['Sair do avião', () => sai(veic)]);
+        l.push([
+         ['Vista de fora', 'Vista da cabina'][1 - vista],
+         () => {
+          vista = 1 - vista;
+          corte = true;
+         },
+        ]);
        } else if (veic) {
         const a = veic,
          alto = a.y - S[atual].y >= ALTMIN;
+        for (const [n, q] of AMG)
+         if (q.vk === 'a' && q.vei && !levo('a')) {
+          l.push([`Passar para o avião de ${REDE.nome(n)}`, () => boleiaAviao(n)]);
+          break;
+         }
         if (a.solo && a.v < 2 && (piloto || a.st === 'parado' || a.st === 'liga'))
          l.push([
           'Sair do avião',
@@ -17700,6 +17761,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         D = null;
        }
        veic = null;
+       bol = null;
        rapido = false;
        cartT = 0;
        $('cartao').hidden = true;
@@ -19353,7 +19415,7 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
        RODA_ = [1, 4, 5, 7, ...ossos.flatMap((_, i) => [0, 1, 2, 3, 4, 5].map((k) => 8 + i * 6 + k))],
        AMG = new Map();
       let amT = 0;
-      const aspeto = () => ({ c: PROG.per.c === 'm' ? 'm' : 'h', p: PROG.per.p, b: PROG.per.b, k: PROG.per.k, f: PROG.eq.fato, v: PROG.eq.vela });
+      const aspeto = () => ({ c: PROG.per.c === 'm' ? 'm' : 'h', p: PROG.per.p, b: PROG.per.b, k: PROG.per.k, h: PROG.per.h, o: PROG.per.o ? 1 : 0, f: PROG.eq.fato, v: PROG.eq.vela });
       /* Corre a construção da personagem com o aspeto do amigo e devolve tudo ao sítio */
       function fazAmigo(n, lk) {
        const g = {
@@ -19371,10 +19433,15 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
          luva: maoM.albedoColor.clone(),
          sap: ['s1', 's2', 's3'].map((k) => MF[k] && [MF[k], MF[k].albedoColor.clone()]),
          nos: NOSA.map((o) => [o.position.clone(), o.rotation.clone()]),
+         ros: [ROS.position.clone(), ROS.scaling.clone()],
+         cabelo: Object.entries(MF).filter(([k]) => /^(cab_|sobr)/.test(k)),
         },
+        meuR = no(null),
         a = { n, lk: JSON.stringify(lk), look: lk, alvo: null, vela: null, vei: null, vk: '', t: 0, novo: true };
        try {
-        PROG.per = { ...g.per, c: lk.c, p: lk.p, b: lk.b, k: lk.k };
+        for (const c of ROS.getChildren()) c.parent = meuR;
+        for (const [k] of g.cabelo) delete MF[k];
+        PROG.per = { ...g.per, c: lk.c, p: lk.p, b: lk.b, k: lk.k, h: lk.h, o: lk.o };
         PROG.eq.fato = lk.f;
         pele = no(null);
         esq = null;
@@ -19386,11 +19453,9 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         a.esq = esq;
         a.rt = roupaT;
         a.mats = [MF.pc, MF.pm, MF.mm];
-        for (const k of ['olhos', 'pest'])
-         if (partes[k]) {
-          partes[k].dispose(false, false);
-          delete partes[k];
-         }
+        criaRosto();
+        a.cara = ['cabelo', 'olhos', 'pest', 'sobr'].map((k) => partes[k]).filter(Boolean);
+        for (const m of a.pele.getChildMeshes()) m.setEnabled(true);
         if (partes.fato && partes.fato.material === fatoM) {
          const m = mat(0xffffff, { rug: 0.74, tipo: 'fato' });
          m.albedoTexture = fatoM.albedoTexture;
@@ -19413,12 +19478,22 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         a.nos[3].rotationQuaternion = new B.Quaternion();
         a.eu = a.nos[0];
         a.esqN = nosEsq.map((o) => mp.get(o));
+        a.ros = no(mp.get(cab), ROS.position.x, ROS.position.y, ROS.position.z);
+        a.ros.scaling.copyFrom(ROS.scaling);
+        for (const c of ROS.getChildren()) c.parent = a.ros;
         a.cap = CAPN.clone('capA', mp.get(cab));
         a.cap.setEnabled(true);
         a.moc = mochila.clone('mocA', mp.get(pz));
         a.moc.setEnabled(true);
         for (const q of [a.cap, a.moc]) for (const m of q.getChildMeshes()) projeta(m);
        } finally {
+        for (const c of ROS.getChildren()) c.dispose(false, false);
+        ROS.position.copyFrom(g.ros[0]);
+        ROS.scaling.copyFrom(g.ros[1]);
+        for (const c of meuR.getChildren()) c.parent = ROS;
+        meuR.dispose();
+        for (const k in MF) if (/^(cab_|sobr)/.test(k)) delete MF[k];
+        for (const [k, m] of g.cabelo) MF[k] = m;
         PROG.per = g.per;
         PROG.eq.fato = g.fato;
         pele = g.pele;
@@ -19468,15 +19543,162 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
          q: [f(q.x), f(q.y), f(q.z), f(q.w), f(corpo.position.y), ...v3(tronco.position)],
          s: eu.visible && !morto ? 1 : 0,
          m: mochila.visible ? 1 : 0,
+         h: CAPN.isEnabled(false) ? 1 : 0,
+         cs: carros.flatMap((c) => [f(c.x), f(c.z), f(c.yaw), c.sq || 0]),
         };
+       if (bol) {
+        o.b = [bol.t, bol.n];
+        if (bol.t === 'u') o.i = carros.indexOf(veic);
+       }
        if (vela.visible && vela.parent === eu) o.v = [...v3(vela.scaling), ...v3(vela.position), ...v3(vela.rotation)];
-       if ((onde === 'aviao' || onde === 'carro') && veic) {
+       if ((onde === 'aviao' || onde === 'carro') && veic && !bol) {
         o.k = onde === 'aviao' ? 'a' : veic.tipo === 'lancha' ? 'l' : 'u';
         o.a = [...v3(veic.no.position), ...v3(veic.no.rotation)];
+        const v = estado === 'jogo' ? f(veic.v) : 0;
+        o.w = o.k === 'a' ? [v, veic.solo ? 1 : 0, f(veic.giro)] : [v, f(veic.ang), 0];
+        if (o.k === 'u') o.i = carros.indexOf(veic);
+        if (morto) delete o.k;
        }
        REDE.estado(o);
       }
       const perto_ = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+      /* ===== Boleias: ir no avião ou no UTV de um amigo ===== */
+      /* alguém vai comigo? */
+      const levo = (t) => {
+       for (const a of AMG.values()) if (a.lev === t) return true;
+       return false;
+      };
+      function guiaCarro(c, n, s, w, idade, k, donos) {
+       const i = carros.indexOf(c),
+        q = donos[i];
+       /* dois ao volante do mesmo UTV: fica quem vem primeiro no alfabeto, igual em todos os jogos */
+       if (q && q < n) return;
+       if (c === veic && !bol) {
+        if (REDE.meu() < n) return;
+        bol = { n, t: 'u' };
+        aviso(`${REDE.nome(n)} já ia a conduzir. Vais à boleia`, 2);
+       }
+       donos[i] = n;
+       const x = s.a[0] - Math.sin(s.a[4]) * w[0] * idade,
+        z = s.a[2] - Math.cos(s.a[4]) * w[0] * idade,
+        m = Math.hypot(x - c.x, z - c.z) > 60 ? 1 : k;
+       c.x = mix(c.x, x, m);
+       c.z = mix(c.z, z, m);
+       c.yaw = perto_(c.yaw, s.a[4], m);
+       if (m === 1) c.no.position.y = s.a[1];
+       c.v = w[0];
+       c.ang = w[1];
+       if (s.cs) c.sq = Math.max(c.sq || 0, s.cs[i * 4 + 3]);
+      }
+      /* UTV parados: vale a posição mais recente */
+      function partilhaCarros(n, s) {
+       if (!s.cs) return;
+       carros.forEach((c, i) => {
+        if (c.dono || c === veic || (s.k === 'u' && (s.i ?? 1) === i)) return;
+        const [x, z, y, q] = s.cs.slice(i * 4, i * 4 + 4),
+         m = c.sq || 0;
+        if (q < m || (q === m && (n > REDE.meu() || Math.hypot(x - c.x, z - c.z) < 0.5))) return;
+        Object.assign(c, { x, z, yaw: y, v: 0, ang: 0, sq: q });
+        posCarro(c);
+       });
+      }
+      function boleiaCarro(c) {
+       if (!c.dono) return entraCarro(c);
+       for (const e of REDE.L.values()) if (e.vivo && e.e && e.e.b && e.e.b[0] === 'u' && e.e.b[1] === c.dono) return aviso('Este UTV já vai cheio', 1.6);
+       bol = { n: c.dono, t: 'u' };
+       veic = c;
+       onde = 'carro';
+       larga();
+       ix = iy = 0;
+       P.yaw = c.yaw;
+      }
+      function boleiaAviao(n) {
+       const a = AMG.get(n);
+       if (!a || !a.vei || a.vk !== 'a') return;
+       const meu = onde === 'aviao' && !bol ? veic : null;
+       limpaPano();
+       if (!temPQ) {
+        temPQ = true;
+        qualid = 0.9;
+        rigV = 'cheio';
+       }
+       bol = { n, t: 'a' };
+       veic = { no: a.vei, i: -1, st: 'orbita', giro: 1, thr: 0.5, v: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, solo: false, vivo: true };
+       onde = 'aviao';
+       if (meu) estaciona(meu);
+       seguinte = null;
+       piloto = false;
+       vista = 0;
+       rapido = false;
+       gas = 0;
+       cartT = 0;
+       $('cartao').hidden = true;
+       eu.visible = false;
+       larga();
+       ix = iy = 0;
+       corte = true;
+       segueBoleia();
+       P.x = veic.x;
+       P.y = veic.y;
+       P.z = veic.z;
+       P.yaw = veic.yaw;
+       aviso(`Vais no avião de ${REDE.nome(n)}. Saltem juntos!`, 3);
+      }
+      function segueBoleia() {
+       const a = AMG.get(bol.n),
+        e = REDE.L.get(bol.n),
+        s = e && e.e;
+       if (bol.t === 'u') {
+        if (!veic || veic.dono !== bol.n) acabaBoleia();
+        return;
+       }
+       if (!a || !s || a.vk !== 'a' || !a.vei) return acabaBoleia(!!(s && a && a.vk !== 'a'));
+       const w = s.w || [0, 0, 0],
+        p = a.vei.position,
+        r = a.vei.rotation;
+       Object.assign(veic, { no: a.vei, x: p.x, y: p.y, z: p.z, pitch: r.x, yaw: r.y, roll: -r.z, v: w[0], solo: !!w[1], giro: w[2], st: w[1] ? 'rola' : 'orbita' });
+      }
+      /* Quem conduzia saiu, saltou ou perdeu a ligação */
+      function acabaBoleia(saltou) {
+       const b = bol,
+        v = veic;
+       bol = null;
+       if (!v || (onde !== 'aviao' && onde !== 'carro')) return;
+       if (b.t === 'u') {
+        /* o UTV fica comigo: passo a conduzir eu */
+        v.v = v.ang = 0;
+        v.sq = (v.sq || 0) + 1;
+        v.dono = null;
+        aviso('Agora conduzes tu', 1.6);
+        return;
+       }
+       /* no ar, o piloto automático continua com um avião meu no mesmo sítio */
+       const a = avioes.find((q) => q.st === 'parado') || avioes[0];
+       estaciona(a);
+       Object.assign(a, { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch, roll: v.roll, v: v.v, giro: 1 });
+       veic = a;
+       if (v.solo) {
+        a.st = 'parado';
+        posAviao(a);
+        sai(a);
+        estaciona(a);
+        return;
+       }
+       const q = S[atual];
+       v.y = a.y = Math.max(v.y, chao(v.x, v.z) + 120);
+       Object.assign(a, {
+        pitch: 0,
+        solo: false,
+        v: Math.max(45, v.v),
+        thr: 0.6,
+        c: [...q.p],
+        r: RO(),
+        yo: Math.max(v.y, q.y + q.alt),
+        st: v.y < A.y + 330 ? 'sobe' : 'orbita',
+       });
+       posAviao(a);
+       if (saltou) aviso(`${REDE.nome(b.n)} saltou! Salta também!`, 2.6);
+      }
       function amigos(dt) {
        const cid = PID + NIV;
        REDE.eu(cid, aspeto());
@@ -19490,7 +19712,12 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         const e = REDE.L.get(n);
         if (!e || !e.vivo || e.c_ !== cid || (e.look && JSON.stringify(e.look) !== AMG.get(n).lk)) tiraAmigo(n);
        }
-       if (!com) return;
+       if (!com) {
+        for (const c of carros) c.dono = null;
+        if (bol) acabaBoleia();
+        return;
+       }
+       const donos = [null, null];
        const vp = cam.getViewMatrix(true).multiply(cam.getProjectionMatrix(true));
        let feito = false;
        for (const [n, e] of REDE.L) {
@@ -19512,16 +19739,23 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
          ve = agora - e.te < 4000,
          ap = ve && !!s.s;
         /* veículo */
-        const vk = ve && s.k ? s.k : '';
+        const vk = ve && s.k ? s.k : '',
+         era = a.vk;
         if (vk !== a.vk || (a.vei && a.vei.fonte.isDisposed())) {
          if (a.vei) semSombra(a.vei);
          a.vei = null;
          a.vk = vk;
-         const f = vk === 'a' ? avioes[1].no : vk === 'u' ? carros[1].no : vk === 'l' ? lancha.no : null;
+         const f = vk === 'a' ? avioes[1].no : vk === 'l' ? lancha.no : null;
          if (f) {
           a.vei = f.clone('veiA', null);
           a.vei.fonte = f;
           a.vei.setEnabled(true);
+          a.hel = null;
+          if (vk === 'a') {
+           const q = f.getDescendants(),
+            z = a.vei.getDescendants();
+           a.hel = avioes[1].hel.map((h) => ({ f: h, o: z[q.indexOf(h)] })).filter((h) => h.o);
+          }
           for (const m of a.vei.getChildMeshes()) projeta(m);
          }
          a.novoV = true;
@@ -19534,11 +19768,42 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
           o.rotation.set(perto_(o.rotation.x, v[3], q), perto_(o.rotation.y, v[4], q), perto_(o.rotation.z, v[5], q));
           a[i] = false;
          };
-        if (a.vei) move(a.vei, s.a, 'novoV');
+        const idade = Math.min(0.35, (agora - e.te) / 1000),
+         w0 = s.w || [0, 0, 0];
+        if (a.vei) {
+         const l = vk === 'a' ? w0[0] * Math.cos(s.a[3]) * idade : w0[0] * idade;
+         move(a.vei, [s.a[0] - Math.sin(s.a[4]) * l, s.a[1] + (vk === 'a' && !w0[1] ? Math.sin(s.a[3]) * w0[0] * idade : 0), s.a[2] - Math.cos(s.a[4]) * l, s.a[3], s.a[4], s.a[5]], 'novoV');
+         if (a.hel)
+          for (const h of a.hel) {
+           h.o.rotation.copyFrom(h.f.rotation);
+           h.o.rotation.z = (a.gi = (a.gi || 0) + w0[2] * 0.6 * Math.min(0.05, dtR || dt || 0));
+          }
+        }
+        if (vk === 'a' && era !== 'a' && onde !== 'ar' && !bol) aviso(`${REDE.nome(n)} está num avião. Podes ir com ele`, 2.6);
+        /* UTV: o mesmo carro nos dois jogos; quem conduz é que manda */
+        if (vk === 'u') guiaCarro(carros[s.i ?? 1], n, s, w0, idade, k, donos);
+        partilhaCarros(n, s);
+        const lev = ve && s.b && s.b[1] === REDE.meu() ? s.b[0] : '';
+        if (lev && lev !== a.lev) REDE.diz(`${REDE.nome(n)} entrou no teu ${lev === 'a' ? 'avião' : 'UTV'}`);
+        a.lev = lev;
         a.eu.setEnabled(ap);
         a.pele.setEnabled(ap);
         if (ap) {
-         move(a.eu, s.p, 'novo');
+         const cb = s.k === 'u' ? 1 : s.b && s.b[0] === 'u' ? -1 : 0;
+         if (cb) {
+          /* sentado no UTV: preso ao banco, para não ficar para trás */
+          const c = carros[s.i ?? 1];
+          c.no.computeWorldMatrix(true);
+          a.eu.position.copyFrom(B.Vector3.TransformCoordinates(VV(c.b[0] * cb, c.b[1], c.b[2]), c.no.getWorldMatrix()));
+          a.eu.rotation.copyFrom(c.no.rotation);
+         } else move(a.eu, s.p, 'novo');
+         const ch = s.h !== 0;
+         if (a.ch !== ch) {
+          a.ch = ch;
+          a.cap.setEnabled(ch);
+          a.ros.setEnabled(!ch);
+          for (const m of a.cara) m.setEnabled(!ch);
+         }
          RODA_.forEach((i, j) => {
           const r = a.nos[i].rotation;
           r.set(perto_(r.x, s.r[j * 3], k), perto_(r.y, s.r[j * 3 + 1], k), perto_(r.z, s.r[j * 3 + 2], k));
@@ -19586,6 +19851,11 @@ void main(){vec3 d=normalize(d00+dx*vUV.x+dy*vUV.y);float a=(Y0-olho.y)/d.y,b=(Y
         a.et.textContent = `${X < -1 ? '← ' : X > 1 ? '→ ' : ''}${REDE.nome(n)}${d > 25 ? ' ' + Math.round(d) + ' m' : ''}`;
         a.et.style.transform = `translate(${clamp(((X + 1) / 2) * innerWidth, 60, innerWidth - 60)}px,${clamp(((1 - Y) / 2) * innerHeight - 14, 118, innerHeight - 150)}px) translateX(-50%)`;
        }
+       carros.forEach((c, i) => {
+        if (c.dono && !donos[i]) c.v = c.ang = 0;
+        c.dono = donos[i];
+       });
+       if (bol) segueBoleia();
       }
       montaLOD();
       const mb0 = () => {
