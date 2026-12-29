@@ -4479,7 +4479,7 @@
      }
      /* Segundo caminho: quando a ligação direta não passa (dados móveis, redes de escolas), os recados seguem por
         um servidor público de mensagens (MQTT sobre WebSocket), cifrados de ponta a ponta com uma chave por ligação. */
-     const RELES = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
+     const RELES = ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://broker.emqx.io:8084/mqtt'],
       b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))),
       de64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
      class Ouve {
